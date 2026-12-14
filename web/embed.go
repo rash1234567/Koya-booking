@@ -1,6 +1,8 @@
 package web
 
-import _ "embed"
+import "embed"
 
-//go:embed index.html
-var IndexHTML []byte
+// Dist is the Vite production build (npm run build in this folder).
+//
+//go:embed all:dist
+var Dist embed.FS

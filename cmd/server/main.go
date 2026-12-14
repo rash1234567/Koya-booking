@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -51,7 +52,11 @@ func run(log *slog.Logger) error {
 		log.Warn("DATABASE_URL not set: using in-memory store, data is lost on restart")
 	}
 
-	srv := api.NewServer(st, apiKey, web.IndexHTML, log)
+	static, err := fs.Sub(web.Dist, "dist")
+	if err != nil {
+		return err
+	}
+	srv := api.NewServer(st, apiKey, static, log)
 
 	// Keep the rate limiter's memory bounded.
 	go func() {

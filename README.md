@@ -4,7 +4,8 @@ A Go API that lets patients list appointment slots, book one, look it up, cancel
 
 - **Language:** Go 1.25, standard library `net/http` (no web framework)
 - **Database:** Postgres via `pgx` (Neon in production)
-- **Hosting:** Render (Docker), web page served by the same binary at `/`
+- **Hosting:** Render (Docker), React UI served by the same binary at `/`
+- **Web UI:** React + Vite (source in `web/src`, production build embedded from `web/dist`)
 
 ## Run locally
 
@@ -17,6 +18,20 @@ API_KEY=dev-key DATABASE_URL=postgres://user:pass@localhost:5432/clinic go run .
 ```
 
 Open http://localhost:8080, paste the API key at the top, then use **Admin → Reset with demo slots**.
+
+### Frontend (React)
+
+The committed `web/dist` is what the Go binary embeds. After changing UI source:
+
+```bash
+cd web && npm install && npm run build
+```
+
+For hot reload while the API runs on `:8080`:
+
+```bash
+cd web && npm run dev   # http://localhost:5173 (proxies API calls)
+```
 
 ## Tests
 
@@ -34,7 +49,7 @@ cmd/server/          main: config, store choice, graceful shutdown
 internal/booking/    domain types, errors, the Store interface
 internal/store/      Postgres store (+ schema.sql) and in-memory store
 internal/api/        routes, auth, validation, idempotency, rate limiter
-web/                 the booking page, embedded into the binary
+web/                 React booking UI (Vite); dist/ embedded into the binary
 ```
 
 ## How each level works

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"time"
@@ -16,17 +17,17 @@ type Server struct {
 	store   booking.Store
 	apiKey  string
 	limiter *RateLimiter
-	page    []byte
+	static  fs.FS // Vite dist: index.html + assets/
 	now     func() time.Time // swappable in tests
 	log     *slog.Logger
 }
 
-func NewServer(store booking.Store, apiKey string, page []byte, log *slog.Logger) *Server {
+func NewServer(store booking.Store, apiKey string, static fs.FS, log *slog.Logger) *Server {
 	return &Server{
 		store:   store,
 		apiKey:  apiKey,
 		limiter: NewRateLimiter(5, time.Minute),
-		page:    page,
+		static:  static,
 		now:     time.Now,
 		log:     log,
 	}
@@ -37,8 +38,9 @@ func (s *Server) Limiter() *RateLimiter { return s.limiter }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
-	// Public: the web page and a health check for the host.
+	// Public: the React app, its assets, and a health check for the host.
 	mux.HandleFunc("GET /{$}", s.servePage)
+	mux.Handle("GET /assets/", http.FileServer(http.FS(s.static)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -60,8 +62,13 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) servePage(w http.ResponseWriter, _ *http.Request) {
+	b, err := fs.ReadFile(s.static, "index.html")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "web UI missing")
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write(s.page)
+	_, _ = w.Write(b)
 }
 
 // auth rejects requests without the right X-API-Key with 401.

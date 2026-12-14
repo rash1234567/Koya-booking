@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"koya-booking/internal/api"
@@ -47,7 +48,8 @@ type client struct {
 
 func setup(t *testing.T, mk func() booking.Store) *client {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv := httptest.NewServer(api.NewServer(mk(), key, []byte("<html></html>"), log).Handler())
+	static := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("<html></html>")}}
+	srv := httptest.NewServer(api.NewServer(mk(), key, static, log).Handler())
 	t.Cleanup(srv.Close)
 	c := &client{t: t, srv: srv}
 	future := time.Now().Add(48 * time.Hour).UTC().Truncate(time.Second)
